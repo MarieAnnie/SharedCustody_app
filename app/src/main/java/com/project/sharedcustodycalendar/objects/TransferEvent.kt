@@ -12,6 +12,7 @@ data class TransferEvent(
     var status: TransferStatus = TransferStatus.PENDING,
     val id: String = UUID.randomUUID().toString(),
 ) {
+
     fun toJson(): JSONObject{
         val json = JSONObject()
         json.put("time", time.toString())

@@ -12,18 +12,16 @@ enum class CalendarTypes {
 }
 
 class Day(
-    var startingParentID: Int,
     val date: LocalDate,
+    var endingParentID: Int
 ) {
     val transfers: MutableList<TransferEvent> = mutableListOf()
     val pendingChanges: MutableList<PendingChange> = mutableListOf()
-    val endingParentID: Int
-        get() = transfers.lastOrNull()?.toParentID ?: startingParentID
 
     fun toJson(): JSONObject {
         val json = JSONObject()
-        json.put("startingParent", startingParentID)
         json.put("date", date.toString())
+        json.put("endingParentID", endingParentID.toString())
 
         val transfersArray = JSONArray()
         for (transfer in transfers) {
@@ -43,7 +41,7 @@ class Day(
     companion object {
         fun fromJson(json: JSONObject): Day {
             val day = Day(
-                startingParentID = json.getInt("startingParent"),
+                endingParentID = json.getInt("endingParent"),
                 date = LocalDate.parse(json.getString("date"))
             )
 
@@ -70,18 +68,17 @@ class Day(
 
         if (changes.isEmpty()) return
 
-        transfers.clear()
+        transfers.clear() // delete all current transfers
 
-        // CASE 1: full day override
-        if (changes.size == 1 && changes.first().isFullDayOverride) {
-            startingParentID = changes.first().toParentID
+        // Case 1 : transfer for that day are all cancelled
+        if (changes.first().cancelTransfers) {
+            endingParentID = changes.first().toParentID
             changes.first().applied = true
             return
         }
 
         // CASE 2: normal transfers
         val sorted = changes.sortedBy { it.time }
-
 
         for (change in sorted) {
             val transfer = TransferEvent(
@@ -91,6 +88,7 @@ class Day(
             transfers.add(transfer)
         }
         changes.forEach { it.applied = true }
+        endingParentID = changes.last().toParentID
     }
 
     fun setPendingChangedFromDraft(groupID: String, drafts: List<DraftTransferGroup.DraftTransfer>) {
@@ -98,8 +96,6 @@ class Day(
 
         val newChanges = mutableListOf<PendingChange>()
         val user = SessionContext.requireCurrentParentID()
-
-        var current = startingParentID
 
         for (draft in sorted) {
             val change = PendingChange(
@@ -111,7 +107,6 @@ class Day(
             )
 
             newChanges.add(change)
-            current = draft.toParentID
         }
 
         removePendingChangesOfUser(user)
@@ -155,8 +150,7 @@ class Day(
             return getOfficialCalendarData()
         }
 
-        val isFullDayOverride = changes.size == 1 && changes.first().isFullDayOverride
-        val transferBool = !isFullDayOverride
+        val hasActiveTransfers = changes.any { !it.cancelTransfers }
 
         val first = changes.first()
         val last = changes.last()
@@ -164,7 +158,7 @@ class Day(
         return CalendarDayData(
             index = date.dayOfMonth - 1,
             eveningParentID = last.toParentID,
-            transfers = transferBool,
+            transfers = hasActiveTransfers,
             changesID = groupID
         )
     }

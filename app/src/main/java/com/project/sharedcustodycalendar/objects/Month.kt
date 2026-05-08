@@ -1,7 +1,6 @@
 package com.project.sharedcustodycalendar.objects
 
-import com.project.sharedcustodycalendar.model.CalendarDayData
-import com.project.sharedcustodycalendar.model.DraftTransfer
+import com.project.sharedcustodycalendar.model.DraftTransferGroup
 import java.time.LocalDate
 
 class Month(
@@ -10,6 +9,7 @@ class Month(
 ) {
     val nbDaysInMonth : Int = LocalDate.of(year,monthId,1).lengthOfMonth()
     val days: MutableMap<Int, Day> = mutableMapOf()
+    val morningParentID : Int = UNKNOWN_PARENT
 
     companion object {
         const val UNKNOWN_PARENT = -1
@@ -34,30 +34,13 @@ class Month(
         return (1..nbDaysInMonth).all { it in days }
     }
 
-    fun addChange(groupID: String, drafts_map : Map <Int, List<DraftTransfer>>) {
-        for ((date, drafts) in drafts_map) {
-            val day = requireDay(date)
+    fun addChange(draftTransferGroup: DraftTransferGroup) {
+        val groupID = draftTransferGroup.groupID
+        for ((date, drafts) in draftTransferGroup.getAllDraftsByDay()) {
+            val day = requireDay(date.dayOfMonth - 1)
             day.setPendingChangedFromDraft(groupID, drafts)
         }
 
-    }
-
-    fun getModifiedCalendar() : List<CalendarDayData> {
-        val calendar = mutableListOf<CalendarDayData>()
-        for (i in 1..nbDaysInMonth) {
-            val day = requireDay(i)
-            calendar.add(day.getModifiedCalendarData())
-        }
-        return calendar
-    }
-
-    fun getOfficialCalendar(): List<CalendarDayData> {
-        val calendar = mutableListOf<CalendarDayData>()
-        for (i in 1..nbDaysInMonth){
-            val day = requireDay(i)
-            calendar.add(day.getOfficialCalendarData())
-        }
-        return calendar
     }
 
     fun canBeModified () : Boolean {

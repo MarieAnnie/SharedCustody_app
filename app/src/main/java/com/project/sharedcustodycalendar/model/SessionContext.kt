@@ -14,9 +14,7 @@ object SessionContext {
     fun requireCurrentParentID(): Int {
         val child = requireActiveChild()
 
-        return requireNotNull(
-            User.userData.childPermissions[child.childID]
-        ) {
+        return requireNotNull(User.userData.childPermissions[child.childID]) {
             "No parent mapping for child ${child.childID}"
         }
     }

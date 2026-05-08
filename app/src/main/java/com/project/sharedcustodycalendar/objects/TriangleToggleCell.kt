@@ -4,23 +4,23 @@ import android.content.Context
 import android.graphics.*
 import android.view.View
 import com.project.sharedcustodycalendar.model.CalendarDayData
-import com.project.sharedcustodycalendar.model.DraftTransfer
-import com.project.sharedcustodycalendar.model.SessionContext
+import com.project.sharedcustodycalendar.model.DraftTransferGroup
 import com.project.sharedcustodycalendar.objects.FamilyDataHolder
 
-import java.time.LocalTime
+enum class CalendarMode {
+    PATTERN,
+    REAL
+}
 
 class TriangleToggleCell(
     context: Context,
     private val dayData: CalendarDayData,
-    private val totalDays: Int,
-    private val cellViews: List<View> = emptyList(), // Optional, for cross-updates.
-    private var draftTransfers: MutableList<DraftTransfer> = mutableListOf<DraftTransfer>()
+    private val onToggle: (Int, Int) -> Unit
     ) : View(context) {
-
     private var showNumber = false
     private var isInCalendarActivity = false
     private var isViewer = false
+    private var calendarMode = CalendarMode.REAL
     private var year = -1
     private var monthId = -1
     private val textPaint = Paint().apply {
@@ -40,28 +40,8 @@ class TriangleToggleCell(
     init {
         if (!isViewer) {
             setOnClickListener {
-                val current = dayData.eveningParentID
-                val newValue = getNextParent(current)
-                dayData.eveningParentID = newValue
-
-                val nextIndex = (dayData.index + 1) % totalDays
-                val nextCell = cellViews.getOrNull(nextIndex) as? TriangleToggleCell
-
-                nextCell?.dayData?.morningParentID = newValue
-
-                //invalidate()
-                ///cellViews.getOrNull((index + 1) % totalDays)?.invalidate()
-
-                if (isInCalendarActivity) {
-                    val activeChild = SessionContext.requireActiveChild()
-                    //TODO : create a draft transfer
-                    val draft = DraftTransfer(
-                        time = LocalTime.MIDNIGHT,
-                        toParentID = newValue
-                    )
-                    draftTransfers.add(draft)
-
-                }
+                val newValue = getNextParent(dayData.eveningParentID)
+                onToggle(dayData.index, newValue)
             }
         }
     }
@@ -105,6 +85,14 @@ class TriangleToggleCell(
         }
     }
 
+    fun isScheculePattern() {
+        showNumber = true
+        invalidate()
+        this.year = 2000
+        this.monthId = 1
+        calendarMode = CalendarMode.PATTERN
+    }
+
     fun isCalendarActive(year: Int, monthId: Int) {
         showNumber = true
         invalidate()
@@ -141,4 +129,5 @@ class TriangleToggleCell(
         val index = parents.indexOfFirst { it.id == current }
         return parents[(index + 1) % parents.size].id
     }
+
 }

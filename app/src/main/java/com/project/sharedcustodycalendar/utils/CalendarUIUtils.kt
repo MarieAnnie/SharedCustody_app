@@ -7,17 +7,28 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.project.sharedcustodycalendar.model.SessionContext
 import com.project.sharedcustodycalendar.objects.CalendarParameters
-import com.project.sharedcustodycalendar.objects.FamilyDataHolder
 import com.project.sharedcustodycalendar.views.TriangleToggleCell
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.time.LocalTime
 
 object CalendarUIUtils {
+    data class CellParams(
+        val density : Float,
+        val totalHorizontalPadding : Int,
+        val screenWidth : Int,
+        val marginPx : Int,
+        val cellSize : Int,
+        val startDayOfWeek : Int
+            ) {}
+
     fun drawLegend(context: Context, legendLayout: LinearLayout) {
         legendLayout.removeAllViews()
-        val parents = FamilyDataHolder.familyData.activeChild?.parents ?: return
+        val activeChild = SessionContext.requireActiveChild()
+        val parents = activeChild.parents
 
         parents.forEach { parent ->
             val item = TextView(context).apply {
@@ -69,20 +80,9 @@ object CalendarUIUtils {
     }
 
     fun drawCalendarGrid(params: CalendarParameters) {
-        params.calendarGrid.rowCount = 6
-        params.calendarGrid.columnCount = 7
 
         var hasMonthData = false
-        var parent0EveningSchedule = listOf<Int>()
-        val activeChild = params.activeChild ?: return  // early exit
-
-        val calendar = Calendar.getInstance()
-        calendar.set(Calendar.YEAR, params.year)
-        calendar.set(Calendar.MONTH, params.month - 1)
-        calendar.set(Calendar.DAY_OF_MONTH, 1)
-
-        val daysInMonth = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
-        val startDayOfWeek = calendar.get(Calendar.DAY_OF_WEEK) // Sunday = 1, Saturday = 7
+        val activeChild = SessionContext.requireActiveChild()
 
         val calendarMap = when {
             params.isCalendarActivity -> activeChild.modifiedCalendar
@@ -91,30 +91,67 @@ object CalendarUIUtils {
 
         val month = calendarMap[params.year.toString()]
             ?.firstOrNull { it.monthId == params.month }
-        parent0EveningSchedule = month?.parent0_nights ?: emptyList()
-        hasMonthData = month != null
 
-        val emptySchedule = MutableList(daysInMonth) { -1 }
 
-        val eveningSchedule = if (hasMonthData) {
-            MutableList(daysInMonth) { 1 }.apply {
-                parent0EveningSchedule.forEach { day ->
-                    if (day in 1..daysInMonth) this[day - 1] = 0
+        val cellparams = buildTemplate(params)
+        val calendarBuilder = CalendarBuilder(month.days, params.calendarTypes, month.morningParentID)
+
+
+        // Add each day cell
+        for (dayData in calendarBuilder.build()) {
+            val cell = TriangleToggleCell(
+                context = params.context,
+                dayData = dayData,
+                onToggle = { index, newParent ->
+
+                    val clickedDay = month.days[index]
+
+                    params.draftTransfers.resetDraftDay(
+                        date = clickedDay.date,
+                        toParentID = newParent,
+                        time = LocalTime.NOON
+                    )
+
+                    drawCalendarGrid(params)
                 }
-            }
-        } else emptySchedule.toMutableList()
+            )
 
-        val morningSchedule = if (hasMonthData) {
-            MutableList(daysInMonth) { 0 }.apply {
-                this[0] = activeChild.getStartingParent(
-                    calendarMap, params.year.toString(), params.month
-                )
-                for (i in 0 until daysInMonth - 1) {
-                    this[i + 1] = eveningSchedule[i]
-                }
+            if (params.isCalendarActivity) {
+                cell.isCalendarActive(params.year, params.month)
+            } else if (params.isViewer) {
+                cell.isViewer(params.year, params.month)
             }
-        } else emptySchedule.toMutableList()
 
+            val position = cellparams.startDayOfWeek + dayData.index
+            val row = position / 7
+            val col = position % 7
+
+            val layoutParams = GridLayout.LayoutParams(
+                GridLayout.spec(row),
+                GridLayout.spec(col)
+            ).apply {
+                width = cellparams.cellSize
+                height = cellparams.cellSize
+                setMargins(cellparams.marginPx, cellparams.marginPx, cellparams.marginPx, cellparams.marginPx)
+            }
+
+            cell.layoutParams = layoutParams
+            params.calendarGrid.addView(cell)
+            params.cellViews.add(cell)
+        }
+    }
+
+    private fun buildTemplate(params: CalendarParameters) : CellParams {
+        params.calendarGrid.rowCount = 6
+        params.calendarGrid.columnCount = 7
+
+        val calendar = Calendar.getInstance()
+        calendar.set(Calendar.YEAR, params.year)
+        calendar.set(Calendar.MONTH, params.month - 1)
+        calendar.set(Calendar.DAY_OF_MONTH, 1)
+
+        val daysInMonth = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val startDayOfWeek = calendar.get(Calendar.DAY_OF_WEEK) // S
 
         // Clear previous cells
         params.calendarGrid.removeAllViews()
@@ -140,46 +177,19 @@ object CalendarUIUtils {
             emptyView.layoutParams = layoutParams
             params.calendarGrid.addView(emptyView)
         }
+        return CellParams (
+            density = density,
+            totalHorizontalPadding = totalHorizontalPadding,
+            screenWidth = screenWidth,
+            marginPx = marginPx,
+            cellSize = cellSize,
+            startDayOfWeek = startDayOfWeek
+        )
+    }
 
-        // Make copies so that cell clicks do not mutate the original lists
-        val eveningScheduleCopy = eveningSchedule.toMutableList()
-        val morningScheduleCopy = morningSchedule.toMutableList()
-
-        // Add each day cell
-        for (day in 1..daysInMonth) {
-            val index = day - 1
-            val cell = TriangleToggleCell(
-                context = params.context,
-                index = index,
-                morningSchedule = morningScheduleCopy,
-                eveningSchedule = eveningScheduleCopy,
-                totalDays = daysInMonth,
-                cellViews = params.cellViews
-            )
-
-            if (params.isCalendarActivity) {
-                cell.isCalendarActive(params.year, params.month)
-            } else if (params.isViewer) {
-                cell.isViewer(params.year, params.month)
-            }
-
-            val position = startDayOfWeek - 1 + index
-            val row = position / 7
-            val col = position % 7
-
-            val layoutParams = GridLayout.LayoutParams(
-                GridLayout.spec(row),
-                GridLayout.spec(col)
-            ).apply {
-                width = cellSize
-                height = cellSize
-                setMargins(marginPx, marginPx, marginPx, marginPx)
-            }
-
-            cell.layoutParams = layoutParams
-            params.calendarGrid.addView(cell)
-            params.cellViews.add(cell)
-        }
+    fun getNextParent(current: Int): Int {
+        val parents = SessionContext.requireActiveChild().parents
+        return (current + 1) % parents.size
     }
 
 

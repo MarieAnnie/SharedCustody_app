@@ -18,7 +18,7 @@ data class PendingChange (
     val groupID: String,
     var status: ChangeStatus = ChangeStatus.PENDING,
     var applied: Boolean = false,
-    val isFullDayOverride: Boolean = false,
+    val cancelTransfers: Boolean = false,
     val timeStamp: Long = System.currentTimeMillis(),
     val id: String = UUID.randomUUID().toString()
 ){
@@ -32,7 +32,7 @@ data class PendingChange (
         json.put("status", status.name)
         json.put("timeStamp", timeStamp)
         json.put("applied",applied)
-        json.put("isFullDayOverride", isFullDayOverride)
+        json.put("cancelTransfers", cancelTransfers)
         json.put("id",id)
 
         return json
@@ -50,7 +50,7 @@ data class PendingChange (
                 status = ChangeStatus.valueOf(json.getString("status")),
                 timeStamp = json.getLong("timeStamp"),
                 applied = json.getBoolean("applied"),
-                isFullDayOverride = json.getBoolean("isFullDayOverride"),
+                cancelTransfers = json.getBoolean("cancelTransfers"),
                 id = json.getString("id")
             )
         }
