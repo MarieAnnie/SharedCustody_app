@@ -76,6 +76,7 @@ data class DraftTransferGroup(
     }
 
     fun resetDraftDay(date: LocalDate, toParentID: Int, time: LocalTime) {
+        //TODO : change time
         deleteDraftOfADay(date)
         addDraft(date, toParentID, time)
     }

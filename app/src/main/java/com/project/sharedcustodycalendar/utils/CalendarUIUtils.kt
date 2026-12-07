@@ -9,11 +9,13 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.project.sharedcustodycalendar.model.SessionContext
 import com.project.sharedcustodycalendar.objects.CalendarParameters
+import com.project.sharedcustodycalendar.objects.Month
 import com.project.sharedcustodycalendar.views.TriangleToggleCell
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.time.LocalTime
+import kotlin.collections.firstOrNull
 
 object CalendarUIUtils {
     data class CellParams(
@@ -84,15 +86,7 @@ object CalendarUIUtils {
         var hasMonthData = false
         val activeChild = SessionContext.requireActiveChild()
 
-        val calendarMap = when {
-            params.isCalendarActivity -> activeChild.modifiedCalendar
-            else -> activeChild.officialCalendar
-        }
-
-        val month = calendarMap[params.year.toString()]
-            ?.firstOrNull { it.monthId == params.month }
-
-
+        val month = getMonth(params)
         val cellparams = buildTemplate(params)
         val calendarBuilder = CalendarBuilder(month.days, params.calendarTypes, month.morningParentID)
 
@@ -104,7 +98,7 @@ object CalendarUIUtils {
                 dayData = dayData,
                 onToggle = { index, newParent ->
 
-                    val clickedDay = month.days[index]
+                    val clickedDay = month.days[index] ?: return@TriangleToggleCell
 
                     params.draftTransfers.resetDraftDay(
                         date = clickedDay.date,
@@ -190,6 +184,37 @@ object CalendarUIUtils {
     fun getNextParent(current: Int): Int {
         val parents = SessionContext.requireActiveChild().parents
         return (current + 1) % parents.size
+    }
+
+    fun getMonth(params: CalendarParameters): Month {
+
+        val activeChild = SessionContext.requireActiveChild()
+        val calendarMap = activeChild.calendar
+
+        //TODO generate Month
+        //month.isComplete?
+        val month = calendarMap[params.year.toString()]
+            ?.firstOrNull { it.monthId == params.month }
+            ?: throw IllegalArgumentException("Month not found")
+
+        val previousMonth = if (params.month > 0) {
+
+            calendarMap[params.year.toString()]
+                ?.firstOrNull { it.monthId == (params.month - 1) }
+
+        } else {
+
+            calendarMap[(params.year - 1).toString()]
+                ?.firstOrNull { it.monthId == 11 }
+        }
+
+        if (previousMonth != null) {
+            month.morningParentID = previousMonth.getLastEveningParentID()
+        } else {
+            month.morningParentID = 0
+        }
+
+        return month
     }
 
 

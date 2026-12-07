@@ -16,7 +16,8 @@ class CalendarBuilder(
         var currentMorning = seedMorningParentID
 
         for (key in days.keys.sorted()) {
-            val calendarDay = buildDay(days[key], currentMorning)
+            val day = days[key] ?: continue
+            val calendarDay = buildDay(day, currentMorning)
             result.add(calendarDay)
             currentMorning = calendarDay.eveningParentID
         }

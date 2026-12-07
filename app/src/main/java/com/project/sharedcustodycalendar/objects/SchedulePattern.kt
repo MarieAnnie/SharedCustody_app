@@ -12,7 +12,7 @@ class SchedulePattern (
 
     init {
         for(x in  0.. 7*nbOfWeeks){
-            schedule.add(CalendarDayData(x,0,0,false))
+            schedule.add(CalendarDayData(x,0,false))
             transferTimes.add(LocalTime.MIDNIGHT)
         }
     }

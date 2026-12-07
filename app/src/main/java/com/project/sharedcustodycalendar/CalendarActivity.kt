@@ -9,6 +9,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import android.app.DatePickerDialog
+import androidx.compose.ui.unit.Constraints
+import com.project.sharedcustodycalendar.model.SessionContext
 import com.project.sharedcustodycalendar.objects.CalendarParameters
 import com.project.sharedcustodycalendar.objects.Child
 import com.project.sharedcustodycalendar.objects.FamilyDataHolder
@@ -53,21 +55,19 @@ class CalendarActivity :  AppCompatActivity() {
             year = today.get(Calendar.YEAR),
             month = today.get(Calendar.MONTH) + 1,
             monthLabelView = findViewById(R.id.monthLabelView),
-            cellViews = mutableListOf<TriangleToggleCell>(),
             calendarGrid = findViewById(R.id.calendarGrid),
-            activeChild = FamilyDataHolder.familyData.activeChild!!,
             context = this,
             isCalendarActivity = true
         )
 
         saveButton.setOnClickListener {
             CalendarStorageUtils.saveLocally(this)
-            //User.addChildPermission(params.activeChild?.childID ?: "000000",0)
-            val child = params.activeChild ?: return@setOnClickListener
+            val child = SessionContext.requireActiveChild()
             Log.i("CalendarActivity", "is loop on?: : ${params.activeChild?.parentConfirmed}" )
-            if (params.activeChild?.parentConfirmed == true) {
+            if (child.parentConfirmed == true) {
                 Log.INFO
-                child.getCalendarChanges()
+                val dates
+                params.draftTransfers.resolveConflicts()
                 //params.activeChild?.resolvePendingChanges()
                 child.deleteModifiedCalendar()
             }

@@ -1,6 +1,7 @@
 package com.project.sharedcustodycalendar.objects
 
 import android.util.Log
+import com.project.sharedcustodycalendar.model.DraftTransferGroup
 import com.project.sharedcustodycalendar.model.User
 import com.project.sharedcustodycalendar.utils.FirebaseUtils
 import com.project.sharedcustodycalendar.utils.GenerateCalendar
@@ -12,6 +13,7 @@ import com.project.sharedcustodycalendar.utils.CalendarStorageUtils.mapToJson
 import com.project.sharedcustodycalendar.utils.CalendarStorageUtils.map
 import com.project.sharedcustodycalendar.utils.CalendarStorageUtils.toMonthMap
 import com.project.sharedcustodycalendar.utils.IDEncoder
+import java.time.LocalDate
 import java.util.Calendar
 
 data class Child(
@@ -22,6 +24,7 @@ data class Child(
     var hour_parent_switch: String = "08:00",
     var officialCalendar : MutableMap<String, MutableList<Month>> = mutableMapOf(),
     var modifiedCalendar : MutableMap<String, MutableList<Month>> = mutableMapOf(),
+    var calendar : MutableMap<String, MutableList<Month>> = mutableMapOf(),
     var parentConfirmed: Boolean = false
 ) {
 
@@ -194,51 +197,6 @@ data class Child(
     }
 
 
-    fun getCalendarChanges() {
-        for ((year, months) in modifiedCalendar) {
-            val officialMonths = officialCalendar[year] ?: continue
-
-            for ((index, editedMonth) in months.withIndex()) {
-                val officialMonth = officialMonths.getOrNull(index) ?: continue
-
-                val allDays = (1..31)
-                for (day in allDays) {
-                    val wasParent0 = officialMonth.parent0_nights.contains(day)
-                    val isParent0 = editedMonth.parent0_nights.contains(day)
-
-                    if (wasParent0 != isParent0) {
-                        val proposedNewParent = if (isParent0) 0 else 1
-
-                        // Check for existing pending change
-                        val alreadyExists = officialMonth.changes.any {
-                            it.night == day &&
-                                    it.monthId == officialMonth.monthId &&
-                                    it.year == year.toInt() &&
-                                    it.proposedByParent == User.userData.childPermissions[childID] &&
-                                    it.isPending()
-                        }
-
-                        if (!alreadyExists) {
-                            val change = PendingChange(
-                                year = year.toInt(),
-                                monthId = officialMonth.monthId,
-                                night = day,
-                                proposedByParent = User.userData.childPermissions[childID],
-                                newParent = proposedNewParent
-                            )
-                            officialMonth.addChange(change)
-                        }
-                    }
-                }
-                for (change in officialMonth.changes) {
-                    Log.d("CalendarActivity", "Change: $change")
-                }
-            }
-        }
-    }
-
-
-
     fun resolvePendingChanges() {
         for ((_, months) in modifiedCalendar) {
             for (month in months) {
@@ -246,7 +204,6 @@ data class Child(
             }
         }
     }
-
 
     fun createModifiedCalendar() {
         val copy = mutableMapOf<String, MutableList<Month>>()
@@ -269,4 +226,31 @@ data class Child(
     fun deleteModifiedCalendar(){
         modifiedCalendar.clear()
     }
+
+    fun getAffectedDays(drafts: DraftTransferGroup): List<Day> {
+
+        val affectedDates = mutableSetOf<LocalDate>()
+
+        for (date in drafts.getAllDraftsByDay().keys) {
+
+            affectedDates.add(date)
+
+            // Needed for continuity checks
+            affectedDates.add(date.plusDays(1))
+        }
+
+        return affectedDates.mapNotNull { date ->
+            getDay(date)
+        }
+    }
+
+    fun getDay(date: LocalDate): Day {
+        val year = date.year.toString()
+        val month = date.monthValue
+        val day = date.dayOfMonth
+
+        return calendar.get(year).get(month-1).days[day]
+
+    }
+
 }

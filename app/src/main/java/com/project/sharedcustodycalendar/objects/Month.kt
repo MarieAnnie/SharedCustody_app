@@ -9,7 +9,7 @@ class Month(
 ) {
     val nbDaysInMonth : Int = LocalDate.of(year,monthId,1).lengthOfMonth()
     val days: MutableMap<Int, Day> = mutableMapOf()
-    val morningParentID : Int = UNKNOWN_PARENT
+    var morningParentID : Int = UNKNOWN_PARENT
 
     companion object {
         const val UNKNOWN_PARENT = -1
@@ -68,5 +68,11 @@ class Month(
             "Day $index is missing in Month($monthId $year)"
         }
         return day
+    }
+
+    fun getLastEveningParentID(): Int{
+        val lastDay = days.values.lastOrNull() ?: throw IllegalArgumentException("Day not found")
+        return lastDay.endingParentID
+
     }
 }

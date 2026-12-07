@@ -4,6 +4,7 @@ import android.content.Context
 import android.widget.GridLayout
 import android.widget.TextView
 import com.project.sharedcustodycalendar.model.DraftTransferGroup
+import com.project.sharedcustodycalendar.model.SessionContext
 import com.project.sharedcustodycalendar.views.TriangleToggleCell
 
 data class CalendarParameters (
@@ -11,16 +12,15 @@ data class CalendarParameters (
     var month: Int,
 
     var monthLabelView: TextView,
-    val cellViews: MutableList<TriangleToggleCell> = mutableListOf<TriangleToggleCell>(),
     var calendarGrid: GridLayout,
-
     var context: Context,
-    var activeChild: Child? = null,
+    val cellViews: MutableList<TriangleToggleCell> = mutableListOf<TriangleToggleCell>(),
 
     var isViewer: Boolean = false,
     var isCalendarActivity: Boolean = false,
-
-    var calendarTypes: CalendarTypes = CalendarTypes.OFFICIAL,
-    val draftTransfers: DraftTransferGroup = DraftTransferGroup()
+    var calendarType: CalendarTypes = CalendarTypes.OFFICIAL
 ){
+    val activeChild = SessionContext.requireActiveChild()
+    val draftTransfers: DraftTransferGroup = DraftTransferGroup()
+
 }
